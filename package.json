@@ -39,8 +39,8 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.6",
-    "wrangler": "^4.166.0"
+    "@types/node": "^26.6.11",
+    "wrangler": "^4.169.0"
   },
   "engines": {
     "node": ">=22.23.4"
