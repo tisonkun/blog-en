@@ -1,0 +1,119 @@
+---
+slug: datasketches-rust
+title: "A Year of Apache DataSketches in Rust"
+date: 2026-12-08
+description: >
+    Notes from a year or so of building the Rust port of Apache DataSketches: what the library is, how the port came together as coding agents got better, and how we use it in ScopeDB.
+tags:
+    - rust
+    - open-source
+    - apache
+    - datasketches
+category: journal
+---
+
+If you've worked on databases for a while, you've seen it: the boss has piled up a mountain of "big data", has no idea what to do with it, and runs a `COUNT` just to bask in owning hundreds of millions of rows.
+
+![](./scopedb-count.png "w=720")
+
+Change it to `COUNT(DISTINCT)` and it's a different story. No matter how you implement exact `COUNT(DISTINCT)`, it burns through memory and shuffle bandwidth fast. In production, systems usually fall back to approximate algorithms, replacing `COUNT(DISTINCT)` with `APPROX_COUNT_DISTINCT`.
+
+Computing exact `p95` or `p99` latencies runs into the same wall. Exact quantiles require sorting the entire dataset, which quickly becomes unacceptable in both cost and latency at scale. Again, production systems turn to approximate quantile algorithms.
+
+For approximate distinct counts, HyperLogLog and its variants are the go-to choice. For quantiles, systems reach for algorithms like T-Digest, KLL, or DDSketch.
+
+The most complete open-source collection of these streaming approximation algorithms (sketches), with strict binary compatibility across languages, is an Apache top-level project you've probably never heard of: [Apache DataSketches](https://datasketches.apache.org/).
+
+Late last year, while building [ScopeDB](https://www.scopedb.io/), I needed several sketching algorithms and came across this little-known project. At the time, Apache DataSketches had Java, C++, Python, and Go implementations, but no Rust.
+
+Upstream was happy to have a Rust implementation, and being an ASF Member didn't hurt. Together with Filippo, an engineer at Datadog, I co-initiated and have since led the development and releases of [apache/datasketches-rust](https://github.com/apache/datasketches-rust).
+
+Over the past year or so, we built it from scratch to 16 sketch and filter families, accumulating more than 9 million downloads on [crates.io](https://crates.io/crates/datasketches). Out of 387 commits on `main`, I authored 246. Along the way, I migrated ScopeDB's approximate distinct counting, quantile aggregation, and immutable index filters onto `datasketches-rust`.
+
+![https://crates.io/crates/datasketches](./crates-io-downloads.jpg "w=720")
+
+We just shipped `0.7.0` after a repository-wide alignment pass, so while it's fresh I want to write down what Apache DataSketches actually is, how the past year or so of building the Rust port unfolded, and how we use it in ScopeDB.
+
+## A Cross-Language Standard for Streaming Algorithms
+
+Start with where Apache DataSketches actually runs in production:
+
+- It started at Yahoo. In 2012, they built DataSketches to handle massive ad-tech and media traffic pipelines, shrinking jobs that used to take hours or days down to seconds. It was open-sourced in 2015 and graduated as an Apache Top-Level Project in 2020.
+- Google integrates Apache DataSketches natively into BigQuery (via [apache/datasketches-bigquery](https://github.com/apache/datasketches-bigquery)), allowing users to run approximate distinct counts and quantiles over petabyte-scale tables in GoogleSQL, store serialized sketches right in table columns, and merge them repeatedly.
+- Nvidia extended the ecosystem to GPU analytics. Nvidia engineers maintain [apache/datasketches-cuda](https://github.com/apache/datasketches-cuda) upstream, bringing core sketches like HyperLogLog and Theta directly onto GPUs to avoid shuttling data back and forth between GPU and CPU.
+- Datadog relies heavily on sketches for observability telemetry. Datadog engineers work on both the Go and Rust libraries, and Tantivy, the full-text search engine maintained by Datadog's Quickwit team, has already switched to `datasketches-rust`.
+- ScopeDB is our serverless event analytics database. Today, our approximate distinct counts, quantile aggregations, and storage-layer immutable index filters all run on `datasketches-rust`.
+
+Add in integrations across Apache Druid, Apache Pinot, Apache Iceberg (Puffin column statistics), and a PostgreSQL extension, and DataSketches turns out to be a piece of shared plumbing in a lot of data infrastructure.
+
+These systems interoperate because DataSketches is effectively a standard. Apache Arrow standardizes columnar memory layout across engines; DataSketches standardizes the cross-language serialization format and the error guarantees of streaming sketches.
+
+On the math side, DataSketches is where solid streaming-algorithm papers become maintained production code, and the project has long had researchers and practitioners in the same room. The late Yahoo Research scientist Kevin J. Lang, who created CPC and co-authored the KLL paper, was a core contributor (I wrote earlier about [reverse-engineering his lost OCaml table generators](/posts/ai-repair-program)). Justin Thaler and Edo Liberty, co-authors of several foundational streaming papers, sit on the PMC. And Lee Rhodes, the project's founder and PMC chair, has spent well over a decade helping companies deploy DataSketches in production and feeding real-world requirements back into the library.
+
+On the serialization side, every DataSketches structure is mergeable. A data system can build a compact summary of a few kilobytes per shard, per minute, or per data file as data lands. Later, answering a query over any time window or combination of dimensions only requires fetching and merging the relevant sketches, with mathematically bounded error and no rescanning of raw rows.
+
+Lee Rhodes once told me about a very practical constraint: enterprises routinely persist sketches into object storage or data warehouses and keep them around for years, sometimes more than a decade. Years later, they expect to read those bytes back with a newer version, or even a different language, and merge them with today's stream. That is why Apache DataSketches treats binary forward and backward compatibility so seriously: today's releases can still read sketches serialized at Yahoo back in 2012.
+
+## Oxidizing the Data Ecosystem
+
+The push to rewrite data infrastructure in Rust has been picking up speed for years. Apache Arrow, Parquet, and Iceberg all have Rust implementations, and Apache DataFusion was built in Rust from day one.
+
+When I surveyed Apache DataSketches late last year, though, it still had no proper Rust core. The story of how I ended up committing to building `datasketches-rust` is a fun detour on its own, so I will just point to the original thread here.
+
+![https://github.com/apache/datasketches-java/issues/698](./datasketches-java-698.jpg "w=720")
+
+Origin story aside, the project's pace over the year tracks how fast LLMs got at coding.
+
+From late 2025 through the first half of 2026, models still struggled with the dense bit manipulation, compressed lookup tables, and sparse-to-dense state machines inside sketching algorithms. I wrote nearly all of it by hand and reviewed it line by line.
+
+The initial HyperLogLog, T-Digest, and CPC implementations were all hand-checked piece by piece against the Java and C++ references. Naturally, I also shipped plenty of bugs for smarter agents to fix later. Sketches I didn't know well and had no use for, like KLL and DensitySketch, just sat in the backlog.
+
+That changed in the second half of the year. Once I started using AI seriously for cross-language alignment and code review, the project moved a lot faster and changes converged in far fewer rounds.
+
+![https://github.com/apache/datasketches-rust/graphs/contributors](./contributors.png "w=720")
+
+The two spikes on that chart are two repository-wide passes: an alignment pass before the August releases, and a deeper refactoring and cleanup round in November ahead of `0.7.0`. Both happened as coding agents got better at repo-level software engineering work, making cleanups at that scale practical instead of too expensive to do by hand.
+
+It wasn't just the Rust repo. Cross-language wire compatibility is the whole point of DataSketches, so I borrowed the idea of a Technology Compatibility Kit (TCK) from OpenJDK and started [apache/datasketches-tck](https://github.com/apache/datasketches-tck).
+
+![https://github.com/apache/datasketches-tck](./datasketches-tck.jpg "w=720")
+
+Previously, small encoding differences between language implementations were easy to miss when each repo tested in isolation. In `datasketches-tck`, I set up a unified workflow that generates and records serialized snapshots across languages. Each core library now only needs to consume those pre-generated snapshots in CI to verify wire compatibility with every peer implementation.
+
+Cross-checking the snapshots turned up differences in hashing and in the semantics of some sketches, so I added a lightweight RFC process to the TCK repo to pin down the contracts every language must share.
+
+As coding models kept improving, I also realized that given a solid paper, a coding agent could already produce a workable first implementation. So I started adding newer algorithms that have already proven themselves in industry directly to `datasketches-rust`.
+
+Looking back at `datasketches-java`'s git history, the last time brand-new sketch families landed was early 2024 with BloomFilter and T-Digest. Last month, working with Datadog engineers, we landed three new families in the Rust port: `XorFilter` for immutable indexes, Datadog's `DDSketch`, and `UDDSketch`, whose results don't depend on merge order.
+
+Today, `apache/datasketches-rust` covers 16 sketch and filter families:
+
+![](./sketch-families.jpg "w=640")
+
+As the crate matured, peers across the Rust data ecosystem started adopting it in real codebases. Beyond Tantivy replacing `hyperloglog-plus` with our `HllSketch`, several other projects have wired `datasketches-rust` straight into their core paths:
+
+- [Apache Paimon Rust](https://github.com/apache/paimon-rust/pull/955) pulled in `datasketches` while aligning its merge engine and field aggregators with Java to keep cross-language behavior consistent.
+- [Apache DataFusion Ballista](https://github.com/apache/datafusion-ballista/pull/2868) integrated it into its default shuffle write path, and maintainers came upstream to discuss reusing Arrow's vectorized hashes to avoid hashing each value twice, saving about `3 ns` per value.
+- [Foyer](https://github.com/foyer-rs/foyer/pull/1294), the Rust hybrid cache engine, migrated its admission `CountMinSketch` onto `datasketches`.
+
+Contributions picked up too.
+
+Filippo benchmarked our `HllSketch` against Apache DataFusion's built-in `approx_distinct` over 400,000 Arrow rows, then landed a string of PRs for inline small coupon sets, contiguous block folding, and batch updates. With 50,000 groups, our distinct count now takes about half the time of DataFusion's own implementation.
+
+[@ariesdevil77](https://x.com/@ariesdevil77) from Kimi, who was familiar with the Theta family and wanted to test how Kimi held up on numerically dense algorithms, worked with [@ze_notme](https://x.com/@ze_notme) from TDSQL to write the first versions of `ThetaSketch` and `TupleSketch`.
+
+Then there are the cases of AI cyberpsychosis. One contributor kept pointing Claude Code at every DataSketches repo to fuzz it and file fix PRs. Most of the bugs were genuine, but nearly every PR came with questionable patches that needed follow-up before they could merge, and review comments only ever drew bot-generated replies. He sent a lot of PRs, but I still don't think commit access should go to what is essentially an autonomous agent with a meat proxy attached.
+
+## Sketches in ScopeDB
+
+As I mentioned at the start, I first picked up DataSketches because building ScopeDB handed me concrete sketching problems. Now that upstream has momentum of its own, ScopeDB gets a free ride.
+
+Over the past year or so, we moved several core paths inside ScopeDB onto `datasketches-rust`:
+
+- `approx_count_distinct` originally ran on an internal fork of Cloudflare's `cardinality-estimator`, packed with `unsafe` bitwise tricks. As soon as `datasketches-rust 0.2.0` shipped in January, I deleted those 400 lines of internal code and switched to upstream `HllSketch`. In May, I upgraded it to `CpcSketch` for a smaller serialized footprint, and later added a `CpcWrapper` fast path to estimate single sketches without full deserialization.
+- `approx_quantile` runs directly on T-Digest, and we reuse the exact same T-Digest inside ScopeDB's storage engine to track per-chunk row distributions, so user queries and internal observability share one implementation. I'm now looking at replacing T-Digest with `UDDSketch` in some of these places.
+- Our storage-layer point, path, and pattern index filters previously relied on the third-party `xorf` crate. Once `XorFilter` landed in `datasketches-rust 0.7.0`, we migrated the entire filter layer over and deleted roughly 200 lines of glue code.
+
+Working upstream-first like this is a lot of fun: whenever ScopeDB's production workloads turn up a general performance, memory, or encoding need that fits DataSketches, we fix it upstream; in return, ScopeDB gets every algorithm and optimization the community ships.
+
+If you build data systems in Rust, give [apache/datasketches-rust](https://github.com/apache/datasketches-rust) a try; issues and PRs are welcome. And the obligatory plug: if you need a serverless database for logs, traces, and events, that's what we build at [ScopeDB](https://www.scopedb.io/).
