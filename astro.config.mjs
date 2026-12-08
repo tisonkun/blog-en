@@ -121,6 +121,7 @@ export default defineConfig({
                 },
             },
             styleOverrides: {
+                codeFontFamily: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
                 frames: {
                     frameBoxShadowCssValue: '0 1px 3px rgba(0, 0, 0, 0.06)',
                 },
