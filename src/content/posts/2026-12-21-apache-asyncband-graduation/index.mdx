@@ -36,8 +36,6 @@ For now, I have taken on the initial PMC Chair role to wrap up the graduation tr
 
 ## How Asyncband Came Together
 
-Last year I published an article walking through the implementation details of the early primitives (in Chinese, [Async Rust 原语实现与品鉴](https://www.tisonkun.org/posts/mea-async-primitives)). I won't repeat that code tour here; instead, here is the short version of how we got here.
-
 In October 2024, while writing server startup and shutdown logic for [ScopeDB](https://www.scopedb.io/), I needed a small set of clean concurrency primitives for Async Rust. After surveying the crates available at the time, none of them quite fit:
 
 `waitgroup-rs` did not match the semantics I wanted; `latches` mixed synchronous and asynchronous APIs into a single design I didn't care for; `tokio::sync::Semaphore` carried awkward close semantics and a permit cap; and `Notify` made it easy to miss wakeups in shutdown paths.
