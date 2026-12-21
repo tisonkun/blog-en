@@ -4,6 +4,7 @@ import mdx from "@astrojs/mdx";
 import { unified } from "@astrojs/markdown-remark";
 import remarkDirective from "remark-directive";
 import remarkCalloutDirectives from '@microflash/remark-callout-directives';
+import { remarkPreserveTextDirectives } from "./src/plugins/remark-preserve-text-directives.mjs";
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import expressiveCode from "astro-expressive-code";
@@ -81,7 +82,7 @@ export default defineConfig({
                         title: "Info"
                     }
                 }
-            }], remarkMath],
+            }], remarkPreserveTextDirectives, remarkMath],
             rehypePlugins: [
                 rehypeSlug,
                 rehypeFigure,
