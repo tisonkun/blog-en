@@ -16,11 +16,11 @@ On December 15, 2026, the Apache Software Foundation (ASF) Board unanimously pas
 
 ![https://incubator.apache.org/projects/asyncband.html](./incubator-graduated.png "w=720")
 
-Over the past few years, I have helped quite a few open-source projects walk through ASF incubation and graduation as a Champion or Mentor. Asyncband feels different: it is the first project I wrote from scratch, donated to the ASF in my own name, and saw all the way through to Top-Level Project status.
+Over the past few years, I've helped guide quite a few open-source projects through ASF incubation and graduation as a Champion or Mentor. Asyncband feels different: it's the first project I wrote from scratch, donated to the ASF as an individual, and saw all the way through to Top-Level Project status.
 
-The incubation itself moved faster than I expected. Asyncband entered the Incubator on August 18, 2026, passed its community graduation vote in late November, passed the IPMC vote on December 7, and landed on the Board's agenda on December 15. From start to finish, it took just under four months.
+The incubation itself moved faster than I expected. Asyncband entered the Incubator on August 18, 2026, passed its community graduation vote in late November, passed the IPMC vote on December 7, and won Board approval on December 15. From start to finish, it took just under four months.
 
-As the handover moved forward, the [Apache Phonebook](https://people.apache.org/phonebook.html?pmc=asyncband) updated with the initial Asyncband PMC roster:
+As the transition got underway, the [Apache Phonebook](https://people.apache.org/phonebook.html?pmc=asyncband) published the initial Asyncband PMC roster:
 
 ![https://people.apache.org/phonebook.html?pmc=asyncband](./phonebook-pmc.png "w=720")
 
@@ -30,19 +30,19 @@ Alongside the initial committers and mentors who brought the project into the In
 - [Yijun Zhao (`@ariesdevil`)](https://github.com/ariesdevil)
 - [Jinlin Zhu (`@nanami`)](https://github.com/nanami-0713)
 
-Most of them stepped up as Release Managers during incubation. Across the 10-person PMC, members come from different companies, universities, and independent backgrounds, so no single organization steers the project.
+Most of them stepped up as Release Managers during incubation. Across the 10-person PMC, members span different companies, universities, and independent contributors, so no single organization controls the project.
 
-For now, I have taken on the initial PMC Chair role to wrap up the graduation transition and handle the first few Board reports. That said, a healthy open-source project should not stay tied to its founder forever, and my attention is already split across day-to-day work and other ASF duties. My plan over the next year is to keep growing the PMC and hand the Chair role off to a successor from within the committee so the community can run on its own cadence.
+For now, I've taken on the initial PMC Chair role to wrap up the graduation transition and handle the first few Board reports. That said, a healthy open-source project shouldn't stay tied to its founder forever, and my attention is already split across day-to-day work and other ASF duties. My plan over the next year is to keep growing the PMC and hand the Chair role off to a successor from within the committee so the community runs at its own pace.
 
 ## How Asyncband Came Together
 
-In October 2024, while writing server startup and shutdown logic for [ScopeDB](https://www.scopedb.io/), I needed a small set of clean concurrency primitives for Async Rust. After surveying the crates available at the time, none of them quite fit:
+In October 2024, while writing server startup and shutdown logic for [ScopeDB](https://www.scopedb.io/), I needed a small set of clean concurrency primitives for Async Rust. I surveyed the crates available at the time, and none of them quite fit:
 
-`waitgroup-rs` did not match the semantics I wanted; `latches` mixed synchronous and asynchronous APIs into a single design I didn't care for; `tokio::sync::Semaphore` carried awkward close semantics and a permit cap; and `Notify` made it easy to miss wakeups in shutdown paths.
+`waitgroup-rs` didn't match the semantics I wanted; `latches` combined synchronous and asynchronous APIs into a single design I didn't like; `tokio::sync::Semaphore` came with awkward close semantics and a hard permit cap; and `tokio::sync::Notify` made it easy to miss wakeups on shutdown paths.
 
 So I started `fast/mea`. The first release had only three primitives: `WaitGroup`, `Latch`, and `Semaphore`. As ScopeDB and neighboring open-source projects ran into more coordination needs, the crate grew to cover `Mutex`, `RwLock`, `Condvar`, `Barrier`, `oneshot`, `mpsc`, and more.
 
-Taking that original graceful-shutdown use case as an example, here is what it looks like with Asyncband:
+For that original graceful-shutdown case, here is what the code looks like with Asyncband:
 
 ```rust
 use asyncband::shutdown;
@@ -63,23 +63,23 @@ async fn run_worker(guard: ShutdownGuard) {
 }
 ```
 
-The `shutdown` primitive does not bind to a specific runtime like `tokio`, and it does not bake in timeouts or task scheduling policy. Asyncband manages the shutdown signal and `ShutdownGuard` wait state cleanly, leaving timeouts and cancellation to whatever executor the caller uses.
+The `shutdown` primitive isn't tied to a runtime like `tokio`, and it doesn't hardcode timeouts or scheduling policy. Asyncband manages the shutdown signal and `ShutdownGuard` wait state cleanly, leaving timeouts and cancellation to whatever executor the caller uses.
 
-Two years went by quickly. `mea` had been running steadily in production and had picked up external users and contributors.
+Fast forward two years: `mea` had been running steadily in production and had picked up external users and contributors.
 
-In August 2026, at Community Over Code Asia in Beijing, I floated the idea of donating `mea` to the ASF Incubator. Vendor neutrality under the ASF gives contributors confidence that the project will not pull a bait-and-switch relicensing later, and the Apache brand helps a low-level library earn early trust.
+In August 2026, at Community Over Code Asia in Beijing, I floated the idea of donating `mea` to the ASF Incubator. Vendor neutrality under the ASF gives contributors confidence that the project won't be hit with a bait-and-switch license change later, and the Apache name helps a low-level library earn early trust.
 
 Right after the conference, I drafted the incubation proposal.
 
-One small detour came up during proposal review. I originally drafted the proposal under the old name `mea`, and two Spanish-speaking participants gently pointed out that the word carries an awkward slang association in Spanish. A few of us brainstormed replacements and settled on **Asyncband**, forming an open-source band of our own.
+There was one fun detour during proposal review. I originally drafted the proposal under the old name `mea`, and two Spanish-speaking participants gently pointed out that the word has a mildly awkward slang meaning in Spanish. A few of us brainstormed replacements and settled on **Asyncband**, an open-source band of our own.
 
 ![https://asyncband.apache.org/](./asyncband-homepage.png "w=720")
 
 *(Bocchi the Rock! fans will probably recognize the color palette on the site and logo.)*
 
-Once inside the Incubator, the project picked up real momentum. We reorganized the repository into a clean workspace, rebuilt the website around the four-string mark, and rounded out the library under a consistent design contract to 26 composable APIs, adding `OnceMap`, `singleflight`, object `pool`, and a full set of async channels.
+Once in the Incubator, the project picked up real momentum. We reorganized the repository into a clean workspace, rebuilt the website around the four-string logo, and grew the library to 26 composable APIs under a consistent design contract, adding `OnceMap`, `singleflight`, an object `pool`, and a full suite of async channels.
 
-Asyncband enables zero features by default and pulls in no mandatory third-party dependencies. Downstream crates opt into only the Cargo features they use, keeping conditional compilation and compile times minimal.
+Asyncband enables zero features by default and pulls in no mandatory third-party dependencies. Downstream crates opt into only the Cargo features they use, keeping unused code out of the build and compile times low.
 
 So far, `asyncband` has passed 6.7 million downloads on [crates.io](https://crates.io/crates/asyncband) on its own, and combined with historical `mea` downloads the total is over 18.2 million.
 
@@ -101,13 +101,13 @@ Releases are how the ASF puts "software for the public good" into practice, yet 
 
 In Asyncband, we worked with the ASF Tooling team to strip away most of that friction.
 
-We onboarded onto [Apache Trusted Releases](https://releases.apache.org/tutorial) (ATR) alongside crates.io Trusted Publishing. GitHub Actions builds and stages the candidate artifacts from the frozen commit, ATR manages the community vote and official source distribution, and once the vote passes and the release tag is pushed, the pipeline publishes the crate to crates.io automatically.
+We adopted [Apache Trusted Releases](https://releases.apache.org/tutorial) (ATR) alongside crates.io Trusted Publishing. GitHub Actions builds and stages the candidate artifacts from the frozen commit, ATR manages the community vote and official source distribution, and once the vote passes and the release tag is pushed, the pipeline publishes the crate to crates.io automatically.
 
-We also checked the complete release runbook and pre-release license checklist into the repository as a [release skill](https://github.com/apache/asyncband/blob/v0.8.1/.agents/skills/release/SKILL.md). With automation and a reproducible checklist in place, a new RM does not have to guess. In practice, new RMs can even hand the skill to their AI agent to run the mechanical steps while they double-check the critical checkpoints themselves.
+We also checked the complete release runbook and pre-release license checklist into the repository as a [release skill](https://github.com/apache/asyncband/blob/v0.8.1/.agents/skills/release/SKILL.md). With automation and a reproducible checklist in place, a new RM doesn't have to guess. In practice, a new RM can hand the skill to an AI agent to run the mechanical steps and simply verify the critical gates themselves.
 
-For growing the PMC, I borrowed a convention from my time in Apache Curator and kept a **1:1 ratio between PMC members and Committers**. Every Asyncband Committer is also a PMC member.
+To grow the PMC, I borrowed a practice from my time on Apache Curator and kept a **1:1 ratio between PMC members and Committers**. Every Asyncband Committer is also a PMC member.
 
-When I wrote about [Apache OpenDAL's graduation](/posts/apache-opendal-graduation), I pushed back against treating committership and PMC membership as a multi-tier ladder to grind through. For a focused concurrency library like Asyncband, avoiding an extra gate between Committer and PMC makes even more sense.
+When I wrote about [Apache OpenDAL's graduation](/posts/apache-opendal-graduation), I pushed back against treating committership and PMC membership as a multi-tier ladder to grind through. For a focused concurrency library like Asyncband, dropping the extra gate between Committer and PMC makes even more sense.
 
 A library has neither dozens of independent subsystems nor a sprawling operational release matrix. The real decisions are API contracts, release votes, security handling, and roadmap direction. Once someone has contributed consistently, reviewed PRs, or led a release, asking them to serve an extra waiting period as a Committer before joining the PMC adds psychological friction without helping the project.
 
@@ -115,7 +115,7 @@ A library has neither dozens of independent subsystems nor a sprawling operation
 
 ## Where Asyncband Goes Next
 
-As noted above, my goal over the next year is to hand off the PMC Chair role so Asyncband runs completely on its own. Toward that end, here is how I see the roadmap ahead, which will ultimately be refined and delivered by consensus within the PMC.
+As I mentioned earlier, I want to hand off the PMC Chair role within the next year so Asyncband runs on its own. With that in mind, here is how I see the roadmap ahead, though the final direction will of course be shaped and delivered by PMC consensus.
 
 ### 1. Ecosystem Adoption and Migration
 
@@ -123,13 +123,13 @@ The first job is finishing the long tail of migrations left by the rename.
 
 Major downstream projects such as `apache/opendal` and `prek` have already moved to `asyncband`, yet older `mea` releases still have active users. If you want to get familiar with how Asyncband is used in the wild, helping remaining `mea` users upgrade to `asyncband` is a great place to start.
 
-A quick sweep turns up active repositories still pointing at `mea`, including the Git large-file tool [getgat-dev/gat](https://github.com/getgat-dev/gat) and LLM inference KV-cache engines such as [OrbitInfra/OrbitKV](https://github.com/OrbitInfra/OrbitKV) and [novitalabs/pegaflow](https://github.com/novitalabs/pegaflow).
+A quick search turns up active repositories still depending on `mea`, including the Git large-file tool [getgat-dev/gat](https://github.com/getgat-dev/gat) and LLM inference KV-cache engines such as [OrbitInfra/OrbitKV](https://github.com/OrbitInfra/OrbitKV) and [novitalabs/pegaflow](https://github.com/novitalabs/pegaflow).
 
 The broader hurdle is dependency inertia in the Async Rust ecosystem.
 
 Most Rust developers reach for `tokio::sync` out of habit, even when a crate only needs a single lock or channel. Projects that genuinely need runtime independence often end up stitching together a handful of separate crates such as `flume`, `async-channel`, `async-lock`, `event-listener`, `async-once-cell`, `bb8`, or `deadpool`.
 
-For example, [apache/iggy](https://github.com/apache/iggy) mixes several different channel libraries across its codebase, and [astral-sh/uv](https://github.com/astral-sh/uv) had to maintain a custom `uv-once-map` crate for request deduplication.
+For example, [apache/iggy](https://github.com/apache/iggy) mixes several different channel libraries across its codebase, and [astral-sh/uv](https://github.com/astral-sh/uv) maintains its own `uv-once-map` crate for request deduplication.
 
 Behind the Apache Top-Level Project name, what actually gives downstream teams confidence to migrate is a focused community with deep async concurrency experience maintaining a wide set of primitives under one coherent design.
 
@@ -154,25 +154,25 @@ impl TokenClient {
 }
 ```
 
-Along the way, seeing real downstream usage has also been genuinely encouraging. Recently while browsing downstream repositories, I came across [polymorph-components/polymorph-webcrypto](https://github.com/polymorph-components/polymorph-webcrypto), a Wasmtime Component Model host implementation of WebCrypto.
+Seeing how downstream teams actually use the library has also been encouraging. While browsing dependent repositories recently, I came across [polymorph-components/polymorph-webcrypto](https://github.com/polymorph-components/polymorph-webcrypto), a Wasmtime Component Model host implementation of WebCrypto.
 
-They use a counting semaphore for fair FIFO memory admission on host-side input buffers, relying on owned permits to release capacity automatically when a stream finishes or a task is cancelled. The author initially tried writing a custom wait queue, hit subtle concurrency bugs, switched back to `mea`, and left this comment right in [rust/wasmtime/Cargo.toml](https://github.com/polymorph-components/polymorph-webcrypto/blob/f7999827/rust/wasmtime/Cargo.toml#L14-L18):
+It uses a counting semaphore for fair FIFO memory admission on host-side input buffers, relying on owned permits to release capacity automatically when a stream finishes or a task is canceled. The author initially tried writing a custom wait queue, hit subtle concurrency bugs, switched back to `mea`, and left this comment right in [rust/wasmtime/Cargo.toml](https://github.com/polymorph-components/polymorph-webcrypto/blob/f7999827/rust/wasmtime/Cargo.toml#L14-L18):
 
 > Runtime-agnostic async primitives. Used for the input-admission semaphore: waking a parked waiter outside the lock its waker may re-enter, deciding after a release whether the front waiter fits, and unwinding a cancelled waiter are the parts a hand-written queue here got wrong.
 
-Those three points are exactly the hardest bugs to test and get right in async synchronization: waking a waiter outside the internal lock so a re-entrant `Waker` cannot deadlock, checking after a release whether the head waiter now fits, and cleanly unwinding a cancelled future from the queue.
+Those three cases are exactly the hardest parts of async synchronization to test and get right: waking a waiter outside the internal lock so a re-entrant `Waker` cannot deadlock, checking after a release whether the head waiter now fits, and cleanly unwinding a canceled future from the queue.
 
-Real-world adoption like this says far more about Asyncband's value than any verbal praise.
+Real-world adoption like this says far more about Asyncband's value than any compliment.
 
 ### 2. Maturing the Channel Implementations
 
 On the library side, the biggest technical opportunity right now is maturing our channels.
 
-Over the past few releases, contributors built out `oneshot`, `mpsc`, `mpmc`, `spmc`, `broadcast`, and `watch`. Still, Asyncband's channels are not finished yet.
+Over the past few releases, contributors built out `oneshot`, `mpsc`, `mpmc`, `spmc`, `broadcast`, and `watch`. Still, Asyncband's channels aren't finished yet.
 
-We cover the full matrix of single/multi producer, single/multi consumer, competing vs. broadcast delivery, and bounded vs. unbounded queues, yet distinct semantics still have room for specialized data structures and tighter verification of edge cases.
+We cover the full matrix of single- and multi-producer, single- and multi-consumer, competing vs. broadcast delivery, and bounded vs. unbounded queues, but individual semantics still have room for specialized implementations and tighter edge-case verification.
 
-Right now, in raw throughput across individual workloads, Asyncband's channels still trail the single fastest specialized crate in some benchmarks, while winning clearly on breadth and semantic completeness. Even across the existing ecosystem, different crates trade wins depending on the workload, and no single implementation dominates every case.
+On raw throughput, Asyncband's channels still trail the fastest specialized crate in some workloads, though they win clearly on breadth and completeness. Even across the rest of the ecosystem, different crates trade wins depending on the workload; no single crate dominates every case.
 
 Channels are also among the most heavily used primitives in downstream systems. In Go, channels sit at the heart of the entire concurrency model. If Asyncband can polish this full-coverage channel suite to the point where Async Rust teams adopt it as a default choice, that alone will be a lasting achievement worth years of work.
 
@@ -180,14 +180,14 @@ Channels are also among the most heavily used primitives in downstream systems. 
 
 Asyncband's scope is deliberate: build strictly on standard library `Future` and `Waker` contracts, with no I/O reactor and no task scheduler.
 
-Outside those two pieces, plenty of runtime-agnostic concurrency territory remains open to explore. On the semantic side, cooperative cancellation and cancellation propagation still have meaningful room for better abstractions. Combinators such as `select` and `join` likewise do not depend on a concrete executor or I/O driver, and are worth considering.
+Outside those two layers, there is still plenty of runtime-agnostic concurrency territory to explore. On the semantic side, cooperative cancellation and cancellation propagation still have room for better abstractions. Combinators like `select` and `join` don't depend on a concrete executor or I/O driver either, and are worth considering.
 
-It is also worth testing how far executor-independent primitives can reach on `io_uring` and thread-per-core runtimes like `compio`. Mapping those boundaries out in real code and documentation benefits the wider Async Rust ecosystem as well.
+It's also worth testing how far executor-independent primitives can reach on `io_uring` and thread-per-core runtimes like `compio`. Mapping those boundaries out in real code and documentation benefits the wider Async Rust ecosystem as well.
 
 ## Get Involved
 
-Apache Asyncband has just turned the page on graduation. Next up on the road to `1.0` are a disciplined API review, stronger channel implementations, and broader ecosystem adoption.
+With graduation behind us, the next stretch toward `1.0` is about a disciplined API review, stronger channel implementations, and broader ecosystem adoption.
 
-If you are interested in Async Rust synchronization primitives, low-contention channels, or runtime-agnostic concurrency design, jump into issues and PRs on [apache/asyncband](https://github.com/apache/asyncband) or subscribe to `dev@asyncband.apache.org`.
+If you're interested in Async Rust synchronization primitives, low-contention channels, or runtime-agnostic concurrency design, jump into issues and PRs on [apache/asyncband](https://github.com/apache/asyncband) or subscribe to `dev@asyncband.apache.org`.
 
 And if you maintain an Async Rust project and need reliable concurrency building blocks, give Asyncband a try. If anything feels rough or a primitive is missing for your workload, open an issue and let us know.
